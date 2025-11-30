@@ -1,2 +1,11 @@
 spring.application.name: employee-api
 server.port: 8111
+
+employee:
+  api:
+    base-url: http://localhost:8112
+    timeout: 5000
+
+logging:
+  level:
+    com.reliaquest.api: INFO
