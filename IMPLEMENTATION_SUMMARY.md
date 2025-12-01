@@ -10,7 +10,7 @@ Complete Employee Management REST API using Spring Boot 3.2.10 with **Test-Drive
 
 ## My comments
 I really like the diffplug spotless formatting tool, the detailed documentation to help build 
-
+I build Caching as well to help with the rate limiting and scaling, which can be configured based on a flag and TTL 
 ---
 
 ## Core Deliverables
@@ -36,6 +36,15 @@ I really like the diffplug spotless formatting tool, the detailed documentation 
 - Global exception handling (400/404/429/500/503)
 - Externalized configuration
 - Comprehensive logging (SLF4J)
+- Caching based on TTL and flag
+
+### Caching Implementation Overview
+- **Custom HashMap-based cache** using `ConcurrentHashMap` for thread-safe employee data storage
+- **Configurable via application.yml** - `employee.cache.enabled` flag and `ttl-seconds` setting (default: 300s)
+- **Caches GET operations** - `getAllEmployees()` and `getEmployeeById()` with automatic TTL expiration
+- **Smart invalidation** - Auto-evicts cache on `createEmployee()` and `deleteEmployeeById()` mutations
+- **Zero dependencies** - Pure Java implementation without external caching frameworks, can consider Spring Cache or Caffeine
+- **Fully tested** - Comprehensive test suite covering cache hits, misses, TTL expiration, and eviction scenarios
 
 ---
 

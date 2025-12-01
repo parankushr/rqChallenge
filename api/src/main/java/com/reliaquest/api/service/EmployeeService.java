@@ -1,5 +1,6 @@
 package com.reliaquest.api.service;
 
+import com.reliaquest.api.config.CacheConfig.EmployeeCache;
 import com.reliaquest.api.model.ApiResponse;
 import com.reliaquest.api.model.DeleteEmployeeInput;
 import com.reliaquest.api.model.Employee;
@@ -8,8 +9,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpMethod;
@@ -21,11 +22,20 @@ import org.springframework.web.client.RestTemplate;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class EmployeeService {
 
     private static final String EMPLOYEE_API_PATH = "/api/v1/employee";
+    private static final String CACHE_KEY_ALL_EMPLOYEES = "all_employees";
+    private static final String CACHE_KEY_EMPLOYEE_PREFIX = "employee_";
+
     private final RestTemplate restTemplate;
+
+    @Autowired(required = false)
+    private EmployeeCache cache;
+
+    public EmployeeService(RestTemplate restTemplate) {
+        this.restTemplate = restTemplate;
+    }
 
     /**
      * Retrieves all employees from the external API
@@ -34,6 +44,15 @@ public class EmployeeService {
      */
     public List<Employee> getAllEmployees() {
         log.info("Fetching all employees");
+
+        if (cache != null) {
+            List<Employee> cachedEmployees = cache.get(CACHE_KEY_ALL_EMPLOYEES);
+            if (cachedEmployees != null) {
+                log.info("Returning {} employees from cache", cachedEmployees.size());
+                return cachedEmployees;
+            }
+        }
+
         try {
             ResponseEntity<ApiResponse<List<Employee>>> response = restTemplate.exchange(
                     EMPLOYEE_API_PATH,
@@ -44,6 +63,11 @@ public class EmployeeService {
             if (response.getBody() != null && response.getBody().getData() != null) {
                 List<Employee> employees = response.getBody().getData();
                 log.info("Successfully fetched {} employees", employees.size());
+
+                if (cache != null) {
+                    cache.put(CACHE_KEY_ALL_EMPLOYEES, employees);
+                }
+
                 return employees;
             }
 
@@ -90,6 +114,16 @@ public class EmployeeService {
      */
     public Employee getEmployeeById(String id) {
         log.info("Fetching employee with id: {}", id);
+
+        String cacheKey = CACHE_KEY_EMPLOYEE_PREFIX + id;
+        if (cache != null) {
+            Employee cachedEmployee = cache.get(cacheKey);
+            if (cachedEmployee != null) {
+                log.info("Returning employee from cache: {}", cachedEmployee.getEmployeeName());
+                return cachedEmployee;
+            }
+        }
+
         try {
             ResponseEntity<ApiResponse<Employee>> response = restTemplate.exchange(
                     EMPLOYEE_API_PATH + "/" + id,
@@ -100,6 +134,11 @@ public class EmployeeService {
             if (response.getBody() != null && response.getBody().getData() != null) {
                 Employee employee = response.getBody().getData();
                 log.info("Successfully fetched employee: {}", employee.getEmployeeName());
+
+                if (cache != null) {
+                    cache.put(cacheKey, employee);
+                }
+
                 return employee;
             }
 
@@ -171,7 +210,6 @@ public class EmployeeService {
         log.info("Creating new employee: {}", employeeInput.getName());
         try {
             HttpEntity<EmployeeInput> request = new HttpEntity<>(employeeInput);
-
             ResponseEntity<ApiResponse<Employee>> response = restTemplate.exchange(
                     EMPLOYEE_API_PATH,
                     HttpMethod.POST,
@@ -181,6 +219,12 @@ public class EmployeeService {
             if (response.getBody() != null && response.getBody().getData() != null) {
                 Employee createdEmployee = response.getBody().getData();
                 log.info("Successfully created employee with id: {}", createdEmployee.getId());
+
+                if (cache != null) {
+                    cache.delete(CACHE_KEY_ALL_EMPLOYEES);
+                    log.debug("Evicted all employees cache after creating new employee");
+                }
+
                 return createdEmployee;
             }
 
@@ -226,6 +270,13 @@ public class EmployeeService {
             if (response.getBody() != null
                     && Boolean.TRUE.equals(response.getBody().getData())) {
                 log.info("Successfully deleted employee: {}", employeeName);
+
+                if (cache != null) {
+                    cache.delete(CACHE_KEY_ALL_EMPLOYEES);
+                    cache.delete(CACHE_KEY_EMPLOYEE_PREFIX + id);
+                    log.debug("Evicted cache entries after deleting employee with id: {}", id);
+                }
+
                 return employeeName;
             }
 
