@@ -154,6 +154,16 @@ curl http://localhost:8111/api/v1/employee
 
 ---
 
+## Future Enhancements
+
+1. **Spring Cache or Caffeine Integration**: Replace custom HashMap cache with Spring Cache abstraction or Caffeine for features like automatic eviction policies, statistics, and better tuning
+
+2. **Resilience**: Implement Resilience4j for fault tolerance, exponential backoff retry logic
+
+3. **Security & Authentication**: Add Spring Security with JWT authentication, role-based authorization
+
+---
+
 ## Conclusion
 
 This implementation demonstrates a **production-ready** Employee API with complete functional requirements, comprehensive testing (TDD), clean architecture, and professional documentation.
